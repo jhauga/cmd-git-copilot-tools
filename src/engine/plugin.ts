@@ -17,6 +17,9 @@ export const PLUGIN_MANIFEST_PATHS: readonly string[] = ['plugin.json', '.github
 /** Namespace of an Agent Plugins manifest that lists a plugin's agents, skills, and hooks. */
 export const AWESOME_COPILOT_NAMESPACE = 'com.github.awesome-copilot';
 
+/** `$schema` of an Agent Plugins manifest, in any version. */
+const AGENT_PLUGINS_SCHEMA = /^https:\/\/agent-plugins\.org\/schemas\/[^/]+\/plugin\.schema\.json$/;
+
 export type PluginItemKind = 'instruction' | 'prompt' | 'agent' | 'skill' | 'hook';
 
 /** Tool type each plugin item kind downloads as. */
@@ -52,7 +55,8 @@ export interface PluginItem {
  *     `skills`, and `hooks` under `extensions["com.github.awesome-copilot"]`.
  *     Entries name repository content: `./agents/<name>.md` is
  *     `agents/<name>.agent.md`, `./skills/<name>/` is `skills/<name>`, and
- *     `./hooks/<name>/` is `hooks/<name>`.
+ *     `./hooks/<name>/` is `hooks/<name>`. That section is optional; a manifest
+ *     without it lists no items.
  *   - plugin-relative: `agents`, `skills`, `instructions`, and `prompts`
  *     arrays of paths relative to the plugin folder (`./agents`, `./skills/name`)
  *   - legacy: an `items` array of `{ path, kind }` objects with repository paths
@@ -149,6 +153,11 @@ function readNamespace(metadata: PluginMetadata): Record<string, unknown> | unde
     : undefined;
 }
 
+/** True when the manifest declares an Agent Plugins schema, which does not require an item list. */
+function declaresAgentPluginsSchema(metadata: PluginMetadata): boolean {
+  return typeof metadata.$schema === 'string' && AGENT_PLUGINS_SCHEMA.test(metadata.$schema);
+}
+
 /**
  * Repository path of an Agent Plugins composition entry, following the
  * awesome-copilot layout; undefined when the entry does not match it.
@@ -215,7 +224,7 @@ export function parsePluginMetadata(raw: string, pluginDirPath: string): PluginM
     Array.isArray(metadata.instructions) || Array.isArray(metadata.prompts);
   const hasLegacyFormat = Array.isArray(metadata.items);
 
-  if (!section && !hasRelativeFormat && !hasLegacyFormat) {
+  if (!section && !hasRelativeFormat && !hasLegacyFormat && !declaresAgentPluginsSchema(metadata)) {
     throw invalid('missing or invalid "items" array');
   }
 

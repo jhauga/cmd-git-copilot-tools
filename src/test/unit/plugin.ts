@@ -88,8 +88,9 @@ const relativeManifest = {
 
 /** Agent Plugins layout, kept in `plugin.json` at the plugin folder root. */
 const agentPluginsManifest = {
-  $schema: 'https://agent-plugins.org/schemas/1.0.0/plugin.schema.json',
+  $schema: 'https://agent-plugins.org/schemas/1.1.0/plugin.schema.json',
   name: 'sample-plugin',
+  displayName: 'Sample Plugin',
   description: 'Bundles repository agents and skills',
   version: '1.0.0',
   extensions: {
@@ -326,6 +327,24 @@ export async function runPluginSuite(): Promise<SuiteResult> {
       });
       assertDeepEqual(metadata.items, []);
     },
+    'parsePluginMetadata: an Agent Plugins manifest may list no content': () => {
+      for (const version of ['1.0.0', '1.1.0']) {
+        const metadata = parse({
+          $schema: `https://agent-plugins.org/schemas/${version}/plugin.schema.json`,
+          name: 'readme-plugin',
+          description: 'A plugin with only a README',
+        });
+        assertDeepEqual(metadata.items, [], version);
+        assertDeepEqual(getSkippedPluginEntries(metadata), [], version);
+      }
+    },
+    'parsePluginMetadata: another schema does not replace the item list': () => {
+      expectInvalid({
+        $schema: 'https://example.com/schemas/1.1.0/plugin.schema.json',
+        name: 'Sample Plugin',
+        description: 'A plugin',
+      }, 'missing or invalid "items" array');
+    },
     'getSkippedPluginEntries: reports Copilot extensions and unrecognized paths': () => {
       const metadata = parse({
         name: 'mixed-plugin',
@@ -467,6 +486,25 @@ export async function runPluginSuite(): Promise<SuiteResult> {
         assertDeepEqual(JSON.parse(readText(path.join(pluginDir, 'plugin.json'))), agentPluginsManifest);
         assertEqual(readText(path.join(pluginDir, 'README.md')), '# Sample Plugin');
         assertEqual(readText(path.join(pluginDir, 'mcp.json')), '{ "servers": {} }');
+      });
+
+      fs.rmSync(dest, { recursive: true, force: true });
+    },
+    'downloadPlugin: a plugin that lists no content still saves its own files': async () => {
+      cache.clearRepo(repo);
+      const dest = tempDir();
+      const { extensions: _extensions, ...manifest } = agentPluginsManifest;
+
+      await withFetchStub({
+        ...agentPluginsRoutes(),
+        [buildApiUrl(repo, ROOT_MANIFEST)]: fileRoute(ROOT_MANIFEST, JSON.stringify(manifest)),
+      }, async () => {
+        const result = await downloadPlugin(pluginItem(repo), dest);
+        assertDeepEqual(result.downloaded, []);
+        assertDeepEqual(result.failed, []);
+        assertDeepEqual(result.notices, []);
+        assertDeepEqual(JSON.parse(readText(path.join(result.pluginDir, 'plugin.json'))), manifest);
+        assertEqual(readText(path.join(result.pluginDir, 'README.md')), '# Sample Plugin');
       });
 
       fs.rmSync(dest, { recursive: true, force: true });

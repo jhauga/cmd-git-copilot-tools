@@ -479,9 +479,11 @@ Manifest layouts:
 | Plugin-relative | top-level `agents`, `skills`, `instructions`, and `prompts` arrays | From the plugin folder: `./agents` is `<plugin folder>/agents` |
 | Legacy | a top-level `items` array of `{ path, kind }` objects | Paths are already repository paths |
 
+The awesome-copilot section is optional in a manifest whose `$schema` is an Agent Plugins schema (`https://agent-plugins.org/schemas/<version>/plugin.schema.json`). Without it, `items` is empty and `downloadPlugin` saves only the plugin's own files.
+
 After parsing, `items` always holds the normalized list and `id` falls back to the plugin folder name. Copilot extensions (the `extensions` entries of the awesome-copilot section) and Agent Plugins entries in any other shape are left out of `items`; `getSkippedPluginEntries` lists them, and `downloadPlugin` reports them in `notices`.
 
-A manifest without a name, a description, or any item list throws an `Error` whose message starts with `Invalid plugin.json format`. `parsePluginJson` prefixes it with `Failed to parse plugin.json:`, reports a folder without a manifest the same way, and lets any other `GitHubApiError` through unchanged.
+A manifest without a name or a description, or without an item list when its `$schema` is not an Agent Plugins schema, throws an `Error` whose message starts with `Invalid plugin.json format`. `parsePluginJson` prefixes it with `Failed to parse plugin.json:`, reports a folder without a manifest the same way, and lets any other `GitHubApiError` through unchanged.
 
 What `downloadPlugin` writes, relative to the A.I. folder:
 
